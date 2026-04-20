@@ -1,0 +1,14 @@
+Exercise 00: Hello Thread
+Dosya: ex00/hello_thread.c
+
+Amaç: Bir thread oluşturmayı ve onu sonlandırmayı öğrenmek.
+
+Görev:
+
+Ana programında (main) 10 adet thread oluştur.
+
+Her thread, kendi numarasını ekrana basmalı (Örn: "Ben 3 numaralı thread'im").
+
+Ana thread (main), tüm çocuk thread'lerin işini bitirmesini beklemeli ve en son "Tüm işler bitti" yazdırıp kapanmalı.
+
+İpucu: pthread_create ve pthread_join fonksiyonlarını araştır.

@@ -1,0 +1,18 @@
+Exercise 03: Time to Sleep (usleep & Gettimeofday)
+Dosya: ex03/timer.c
+
+Amaç: Zaman yönetimi ve usleep fonksiyonunun hassasiyetini anlamak.
+
+Görev:
+
+gettimeofday kullanarak o anki zamanı milisaniye cinsinden alan bir fonksiyon yaz.
+
+Bir thread başlat. Bu thread:
+
+Başlangıç zamanını kaydetsin.
+
+200ms boyunca usleep ile uyusun.
+
+Uyandıktan sonra geçen süreyi hesaplayıp yazdırsın.
+
+Not: usleep(200000) tam olarak 200ms sürmeyebilir, aradaki farkı gözlemle (Philo projesindeki is_dead kontrolü için bu çok kritiktir).

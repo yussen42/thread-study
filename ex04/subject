@@ -1,0 +1,16 @@
+Exercise 04: The Shared Table (Struct Passing)
+Dosya: ex04/shared_data.c
+
+Amaç: Thread'lere argüman olarak karmaşık veriler (struct) göndermek.
+
+Görev:
+
+Bir t_data struct'ı oluştur. İçinde bir counter ve o counter'ı koruyan bir mutex olsun.
+
+Main içinde bu struct'ı bir kez oluşturup değerlerini ata.
+
+5 adet thread oluştur ve her birine aynı struct'ın adresini gönder.
+
+Her thread, bu paylaşılan struct içindeki counter'ı güvenli bir şekilde artırsın.
+
+Kural: Global değişken kullanmak yasaktır!

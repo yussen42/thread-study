@@ -1,0 +1,14 @@
+Exercise 02: The Protector (Mutex)
+Dosya: ex02/safe_counter.c
+
+Amaç: Mutex kullanarak veri yarışlarını (Race Condition) engellemek.
+
+Görev:
+
+Exercise 01'deki aynı programı al.
+
+Bir pthread_mutex_t tanımla ve başlat (init).
+
+Thread'ler counter++ işlemini yapmadan önce mutex'i kilitlesin (lock), işlem bittikten sonra kilidi açsın (unlock).
+
+Sonuç: Şimdi sonucun her zaman 2.000.000 çıktığından emin ol.

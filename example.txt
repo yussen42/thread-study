@@ -1,0 +1,197 @@
+# Thread, Mutex, Race Condition ve Philo — Tam Rehber
+
+## Thread Nedir?
+
+Bir program normalde tek bir akış halinde çalışır: satır satır, sırayla. Thread, aynı programın içinde
+birden fazla işin aynı anda yürütülmesini sağlar.
+
+    Ana program (main thread)
+        ├── Thread 1: "Ben 0 numaralı thread'im"
+        ├── Thread 2: "Ben 1 numaralı thread'im"
+        └── Thread 3: "Ben 2 numaralı thread'im"
+
+Tüm thread'ler aynı bellek alanını (heap, global değişkenler) paylaşır — bu hem güç hem de tehlike kaynağıdır.
+
+### Temel Fonksiyonlar
+
+    pthread_create  → Yeni thread başlatır
+    pthread_join    → O thread bitene kadar bekler
+    pthread_detach  → Thread'i bağımsız bırakır (join gerekmez)
+
+ex00/hello_thread.c tam bunu gösteriyor: 10 thread oluştur, hepsinin bitmesini bekle.
+
+NOT: pthread_join olmasaydı main bitince tüm thread'ler zorla öldürülürdü.
+
+---
+
+## Race Condition (Yarış Durumu) Nedir?
+
+İki thread aynı anda aynı veriye yazarsa ne olur?
+
+counter++ tek satır gibi görünür ama CPU için 3 adımdır:
+
+    1. counter'ı RAM'den register'a OKU   (değer: 5)
+    2. Register'daki değeri 1 artır       (değer: 6)
+    3. Register'ı RAM'e GERİ YAZ          (counter = 6)
+
+İki thread aynı anda çalışırsa:
+
+    Thread A: OKU → 5
+    Thread B: OKU → 5   (A henüz yazmadı!)
+    Thread A: YAZ → 6
+    Thread B: YAZ → 6   (A'nın yazdığı 6 üzerine yazıldı!)
+
+Sonuç: 2 artış yapıldı ama counter sadece 1 arttı. Veri kayboldu.
+
+ex01/race_condition.c bunu gösteriyor: 2 thread 1.000.000'er kez artırıyor
+ama sonuç hiçbir zaman 2.000.000 çıkmıyor.
+
+---
+
+## Mutex Nedir?
+
+Mutex (Mutual Exclusion = Karşılıklı Dışlama), bir kapı kilidi gibi çalışır.
+
+    pthread_mutex_lock(&mutex);   // Kilidi al — başkası bekler
+    counter++;                     // Kritik bölge (sadece 1 thread girebilir)
+    pthread_mutex_unlock(&mutex); // Kilidi bırak — sıradaki girebilir
+
+    Thread A: LOCK → içeri gir → counter++ → UNLOCK
+    Thread B:         bekle...bekle...bekle → LOCK → counter++ → UNLOCK
+
+Artık kayıp yok. Ama dikkat: mutex çok sık kilitlenirse performans düşer (serialization).
+
+ex02/safe_counter.c mutex ekleyince sonuç her zaman tam 2.000.000 çıkıyor.
+
+### Mutex Yaşam Döngüsü
+
+    pthread_mutex_t mutex;
+    pthread_mutex_init(&mutex, NULL);   // Başlat
+    // ... kullan ...
+    pthread_mutex_destroy(&mutex);      // Temizle (bellek sızıntısını önler)
+
+---
+
+## usleep ve gettimeofday — Zaman Yönetimi
+
+ex03/timer.c Philo için kritik bir gerçeği gösteriyor:
+
+    usleep(200000);  // 200ms uyumak iste
+    // Gerçekte: 201ms, 203ms, 205ms... çıkabilir
+
+usleep garanti vermez, sadece "en az bu kadar bekle" der.
+İşletim sistemi daha uzun bekletebilir.
+
+Philo'da bu neden önemli?
+Bir filozofun time_to_die = 200ms ise ve sen her 5ms'de bir "öldü mü?" kontrol
+edersen, aslında 205ms'de ölmüş olabilir. gettimeofday ile gerçek geçen süreyi
+ölçmen gerekir, usleep'e güvenmemelisin.
+
+    long get_time_in_ms() {
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        return (tv.tv_sec * 1000) + (tv.tv_usec / 1000);
+    }
+
+---
+
+## Struct ile Thread'e Veri Geçmek
+
+ex04/shared_data.c Philo'nun tam kalbini gösteriyor.
+
+Global değişken yasak → Tüm paylaşılan veriyi bir struct içine koy,
+her thread'e o struct'ın adresini ver:
+
+    typedef struct s_data {
+        int counter;
+        pthread_mutex_t mutex;  // Veri + kilidi bir arada tut
+    } t_data;
+
+    // main'de tek bir t_data oluştur
+    t_data data;
+    pthread_mutex_init(&data.mutex, NULL);
+
+    // Tüm thread'lere aynı adresi gönder
+    pthread_create(&threads[i], NULL, increment_counter, (void *)&data);
+
+Thread içinde:
+
+    t_data *data = (t_data *)arg;  // void* → struct* cast
+    pthread_mutex_lock(&data->mutex);
+    data->counter++;
+    pthread_mutex_unlock(&data->mutex);
+
+---
+
+## Philosophers (Yemek Yiyen Filozoflar) Problemi
+
+5 filozof yuvarlak masada oturuyor. Her birinin sağında ve solunda birer çatal var
+(toplam 5 çatal, 5 filozof).
+
+Kural: Yemek yemek için iki çatal gerekiyor (sol + sağ).
+
+            [Çatal 0]
+       F4              F0
+    [Çatal 4]        [Çatal 1]
+       F3              F1
+            [Çatal 2]
+          F2
+        [Çatal 3]
+
+### Problemler
+
+1. Deadlock (Kilitlenme)
+Tüm filozoflar aynı anda sol çatalı alırsa, kimse sağ çatalı alamaz
+→ herkes sonsuza kadar bekler.
+
+    F0: sol çatalı aldı, sağ çatalı bekliyor...
+    F1: sol çatalı aldı, sağ çatalı bekliyor...
+    ... (kimse bırakmıyor, kimse ilerleyemiyor)
+
+Çözüm: Çift numaralı filozoflar önce sol, tek numaralılar önce sağ çatalı alsın.
+Ya da ekstra mutex/semafor kullan.
+
+2. Starvation (Açlıktan Ölme)
+Bir filozof sürekli bekler ve time_to_die süresini aşarsa ölür.
+
+### Philo'da Mutex Kullanımı
+
+Her çatal bir mutex'tir:
+
+    pthread_mutex_t forks[5];
+
+    // Filozof yemek yemek istediğinde:
+    pthread_mutex_lock(&forks[left]);   // Sol çatalı al
+    pthread_mutex_lock(&forks[right]);  // Sağ çatalı al
+    // ... ye ...
+    pthread_mutex_unlock(&forks[left]);
+    pthread_mutex_unlock(&forks[right]);
+
+Ek olarak genellikle bir print_mutex da gerekir — printf thread-safe değildir,
+çıktılar karışır.
+
+### Philo'da Kritik Noktalar
+
+    gettimeofday    → Ölüm zamanını doğru ölçmek için
+    Her çatal=mutex → Aynı çatalı 2 filozof alamasın
+    print_mutex     → Log çıktıları karışmasın
+    Death check     → Ayrı bir thread filozofları izler
+    Deadlock önleme → Çatal alma sırasını düzelt
+
+---
+
+## Egzersizlerin Öğrettiği Harita
+
+    ex00: Thread oluşturmak + join
+       ↓
+    ex01: Race condition'ı GÖRMEK (sorun nedir?)
+       ↓
+    ex02: Mutex ile race condition'ı ÇÖZMEK
+       ↓
+    ex03: Zaman ölçümü (Philo'da ölüm kontrolü için şart)
+       ↓
+    ex04: Struct + mutex = Philo'nun tam mimarisi
+       ↓
+    Philosophers projesi
+
+Bu egzersizleri anlarsan Philo'nun tüm teknik altyapısına sahipsin.
